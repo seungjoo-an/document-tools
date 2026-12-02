@@ -7,8 +7,24 @@ for(const name of ['index.html','app.js','style.css','hwpx.js','config.js','vend
  const p=path.join('publish',name); const s=await fs.stat(p); if(!s.isFile() || (name!=='.nojekyll' && !s.size))throw Error('Missing or empty file: '+name);
 }
 const forbidden = /\.(hwp|hwpx|docx?|xlsx?|pptx?|pdf|zip)$/i;
+// Only upstream font license PDFs copied from the installed, pinned rhwp package are allowed.
+async function isUpstreamFontLicense(p){
+ const rel=path.relative('publish',p).split(path.sep).join('/');
+ const match=rel.match(/^vendor\/(?:licenses\/@rhwp_core\/|rhwp\/)(notices\/assets\/fonts\/licenses\/[A-Za-z0-9_. -]+\.pdf)$/i);
+ if(!match || !/license/i.test(path.basename(match[1])))return false;
+ const source=path.join('node_modules','@rhwp','core',match[1]);
+ try{
+  const st=await fs.lstat(source);
+  if(!st.isFile()||st.isSymbolicLink())return false;
+  const [expected,actual]=await Promise.all([fs.readFile(source),fs.readFile(p)]);
+  return expected.equals(actual);
+ }catch{return false;}
+}
 async function scan(dir){for(const item of await fs.readdir(dir,{withFileTypes:true})){
- const p=path.join(dir,item.name);if(item.isSymbolicLink())throw Error('Symbolic link not allowed: '+p);if(item.isDirectory())await scan(p);else if(forbidden.test(item.name)||/^(client_secret|credentials|\.env)/i.test(item.name))throw Error('Unexpected document or credential file: '+p);
+ const p=path.join(dir,item.name);
+ if(item.isSymbolicLink())throw Error('Symbolic link not allowed: '+p);
+ if(item.isDirectory())await scan(p);
+ else if(/^(client_secret|credentials|\.env)/i.test(item.name)||(forbidden.test(item.name)&&!await isUpstreamFontLicense(p)))throw Error('Unexpected document or credential file: '+p);
 }}
 await scan('publish');
 console.log('File structure verified. Functional, privacy and OAuth tests are still required.');
