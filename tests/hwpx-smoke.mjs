@@ -2,7 +2,7 @@ import {createServer} from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
-const html=`<!doctype html><meta charset="utf-8"><body>RUNNING<script src="/vendor/jszip.min.js"></script><script type="module">
+const html=String.raw`<!doctype html><meta charset="utf-8"><body>RUNNING<script src="/vendor/jszip.min.js"></script><script type="module">
 import {hwpxToDocx} from '/hwpx.js';
 try {
 const z=new JSZip(); const ns='xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core"';
