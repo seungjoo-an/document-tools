@@ -2,8 +2,9 @@ import {createServer} from 'node:http';
 import fs from 'node:fs/promises';
 import path from 'node:path';
 import {spawn} from 'node:child_process';
+const release=JSON.parse(await fs.readFile('publish/release.json','utf8'));
 const html=String.raw`<!doctype html><meta charset="utf-8"><body>RUNNING<script src="/vendor/jszip.min.js"></script><script type="module">
-import {hwpxToDocx} from '/hwpx.js';
+import {hwpxToDocx} from '/${release.assets['hwpx.js'].file}';
 try {
 const z=new JSZip(); const ns='xmlns:hp="http://www.hancom.co.kr/hwpml/2011/paragraph" xmlns:hc="http://www.hancom.co.kr/hwpml/2011/core"';
 z.file('Contents/header.xml','<header/>');
@@ -23,6 +24,6 @@ z.remove('BinData/image1.png');let stopped=false;try{await hwpxToDocx(await z.ge
 document.body.textContent='HWPX_SMOKE_PASS';
 }catch(e){document.body.textContent='HWPX_SMOKE_FAIL '+e.stack;}
 </script></body>`;
-const server=createServer(async(req,res)=>{try{if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(html);return}const file=path.resolve('.'+req.url);if(!file.startsWith(process.cwd()+path.sep))throw Error('path');res.setHeader('Content-Type','text/javascript');res.end(await fs.readFile(file));}catch{res.writeHead(404);res.end()}});
+const server=createServer(async(req,res)=>{try{if(req.url==='/'){res.setHeader('Content-Type','text/html');res.end(html);return}const root=path.resolve('publish');const file=path.resolve(root,'.'+req.url);if(!file.startsWith(root+path.sep))throw Error('path');res.setHeader('Content-Type','text/javascript');res.end(await fs.readFile(file));}catch{res.writeHead(404);res.end()}});
 await new Promise(r=>server.listen(0,'127.0.0.1',r));
 try{let chrome=process.env.CHROME_BIN||'google-chrome';let p=spawn(chrome,['--headless','--no-sandbox','--disable-dev-shm-usage','--disable-gpu','--virtual-time-budget=15000','--dump-dom','http://127.0.0.1:'+server.address().port+'/']);let out='',err='';p.stdout.on('data',b=>out+=b);p.stderr.on('data',b=>err+=b);let code=await new Promise((resolve,reject)=>{p.on('error',reject);p.on('close',resolve);setTimeout(()=>{p.kill('SIGKILL');reject(Error('browser test timeout'))},45000).unref()});if(code!==0||!out.includes('<body>HWPX_SMOKE_PASS</body>'))throw Error('HWPX smoke failed: '+out.slice(-4000)+' '+err.slice(-1000));console.log('HWPX synthetic picture, header/footer, page fields, missing-resource check PASS');}finally{server.close();}

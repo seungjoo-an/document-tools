@@ -28,6 +28,23 @@ if(!previewOnly){
 const requirements={pdfLib:['vendor/pdf-lib.min.js'],pdfJs:['vendor/pdfjs/pdf.mjs','vendor/pdfjs/pdf.worker.mjs'],qpdf:['vendor/qpdf/qpdf.js'],rhwp:['vendor/rhwp/rhwp.js','vendor/rhwp/rhwp_bg.wasm'],tesseract:['vendor/tesseract/tesseract.min.js','vendor/tesseract/worker.min.js','vendor/tessdata/kor.traineddata.gz','vendor/tessdata/eng.traineddata.gz','vendor/tessdata/LICENSE.txt','vendor/tesseract-core/tesseract-core.wasm.js']};
 let missing=[];for(const [key,paths] of Object.entries(requirements)){let absent=[];for(let f of paths)if(!await exists(f))absent.push(f);if(absent.length){missing.push(key);await log('MISSING '+key+': '+absent.join(', '))}else await log('FOUND '+key+' (presence only; functional tests required)')}
 let dest=path.join(root,'publish');await fs.rm(dest,{recursive:true,force:true});await fs.mkdir(dest);for(const name of ['index.html','style.css','app.js','hwpx.js','vendor','licenses.html'])await fs.cp(path.join(root,name),path.join(dest,name),{recursive:true});let config=await fs.readFile(path.join(root,'config.js'),'utf8');config+='\n// Build checks: missing engines are disabled, not presented as available.\n';for(let k of missing)config+=`window.DOC_TOOLS_CONFIG.${k} = '';\n`;await fs.writeFile(path.join(dest,'config.js'),config);await fs.writeFile(path.join(dest,'.nojekyll'),'');
+// Give every build a distinct module path. A stale app.js or nested module must not be reused.
+const sha256=b=>createHash('sha256').update(b).digest('hex');
+const sources={};for(const n of ['index.html','app.js','hwpx.js','config.js','style.css'])sources[n]=await fs.readFile(path.join(dest,n),'utf8');
+const release=process.env.GITHUB_SHA||sha256(JSON.stringify(sources));
+if(!/^[a-f0-9]{40,64}$/i.test(release))throw Error('Invalid build identifier');
+const suffix=release.slice(0,12),assets={};
+for(const n of ['app.js','hwpx.js','config.js','style.css']){
+ const name=n.replace(/\.(js|css)$/,'-'+suffix+'.$1');
+ let data=sources[n];if(n==='app.js')data=data.replace("from './hwpx.js'","from './hwpx-"+suffix+".js'");
+ await fs.writeFile(path.join(dest,name),data);assets[n]={file:name,sha256:sha256(data)};
+}
+let html=sources['index.html'];
+for(const [n,v] of Object.entries(assets))html=html.replaceAll('="'+n+'"','="'+v.file+'"');
+html=html.replace('브라우저 내부 처리</span>','브라우저 내부 처리 · 버전 '+suffix+'</span>');
+await fs.writeFile(path.join(dest,'index.html'),html);
+await fs.writeFile(path.join(dest,'release.json'),JSON.stringify({release,version:suffix,assets,indexSha256:sha256(html)},null,2));
+await log('Web release: '+release+' / '+assets['hwpx.js'].file);
 let state={engineFilesPresent:Object.keys(requirements).filter(k=>!missing.includes(k)),missing,errors,oauthConfigured:/googleClientId:\s*['"][^'"]+['"]/.test(config),functionalTested:false,publicDeployment:false};await fs.writeFile(path.join(root,'build-status.json'),JSON.stringify(state,null,2));await log('Build status: '+JSON.stringify(state));await log(missing.length||errors.length?'PARTIAL BUILD - preview only, do not deploy for staff.':'ENGINE FILES PRESENT - functional and security tests still required.');await log('Static web files: '+dest);if(buildOnly)process.exit(missing.length||errors.length?2:0);
 const mime={'.html':'text/html; charset=utf-8','.css':'text/css; charset=utf-8','.js':'text/javascript; charset=utf-8','.mjs':'text/javascript; charset=utf-8','.wasm':'application/wasm','.json':'application/json','.txt':'text/plain; charset=utf-8','.gz':'application/octet-stream','.bcmap':'application/octet-stream','.pfb':'application/octet-stream','.ttf':'font/ttf','.svg':'image/svg+xml'};
 const server=http.createServer(async(req,res)=>{try{if(!['GET','HEAD'].includes(req.method)){res.writeHead(405);return res.end()}let p=decodeURIComponent(new URL(req.url,'http://localhost').pathname);if(p.includes('\0')||p.includes('\\')||p.split('/').includes('..'))throw Error('bad path');let file=path.resolve(dest,'.'+(p==='/'?'/index.html':p));if(!file.startsWith(dest+path.sep))throw Error('bad path');let data=await fs.readFile(file);res.writeHead(200,{'Content-Type':mime[path.extname(file)]||'application/octet-stream','Content-Length':data.length,'Cache-Control':'no-store','X-Content-Type-Options':'nosniff','Referrer-Policy':'no-referrer','Cross-Origin-Opener-Policy':'same-origin-allow-popups'});res.end(req.method==='HEAD'?undefined:data)}catch{res.writeHead(404);res.end('Not found')}});

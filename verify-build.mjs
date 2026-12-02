@@ -1,11 +1,25 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {createHash} from 'node:crypto';
 const state = JSON.parse(await fs.readFile('build-status.json','utf8'));
 const engines = ['pdfLib','pdfJs','qpdf','rhwp','tesseract'];
 if(!Array.isArray(state.engineFilesPresent) || engines.some(x=>!state.engineFilesPresent.includes(x)) || state.missing?.length || state.errors?.length) throw Error('Incomplete engine build; deployment stopped.');
 for(const name of ['index.html','app.js','style.css','hwpx.js','config.js','vendor/jszip.min.js','licenses.html','.nojekyll']){
  const p=path.join('publish',name); const s=await fs.stat(p); if(!s.isFile() || (name!=='.nojekyll' && !s.size))throw Error('Missing or empty file: '+name);
 }
+const release=JSON.parse(await fs.readFile('publish/release.json','utf8'));
+const digest=b=>createHash('sha256').update(b).digest('hex');
+if(process.env.GITHUB_SHA&&release.release!==process.env.GITHUB_SHA)throw Error('Wrong release SHA');
+const html=await fs.readFile('publish/index.html','utf8');
+if(digest(html)!==release.indexSha256||!html.includes('버전 '+release.version))throw Error('Missing version marker');
+for(const [name,v] of Object.entries(release.assets)){
+ if(v.file!==name.replace(/\.(js|css)$/,'-'+release.version+'.$1'))throw Error('Wrong versioned filename');
+ const b=await fs.readFile(path.join('publish',v.file));if(digest(b)!==v.sha256)throw Error('Versioned asset hash mismatch');
+ if(name!=='hwpx.js'&&!html.includes('="'+v.file+'"'))throw Error('Versioned HTML reference missing: '+name);
+}
+const app=await fs.readFile(path.join('publish',release.assets['app.js'].file),'utf8');
+if(!app.includes("from './"+release.assets['hwpx.js'].file+"'")||app.includes("from './hwpx.js'"))throw Error('Stale HWPX module reference');
+console.log('Versioned release verified: '+release.version);
 const forbidden = /\.(hwp|hwpx|docx?|xlsx?|pptx?|pdf|zip)$/i;
 // Only upstream font license PDFs copied from the installed, pinned rhwp package are allowed.
 async function isUpstreamFontLicense(p){

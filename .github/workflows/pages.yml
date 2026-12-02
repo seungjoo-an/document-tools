@@ -57,3 +57,35 @@ jobs:
       - name: Deploy approved build
         id: deployment
         uses: actions/deploy-pages@v4
+      - name: Verify live website version and exact module bytes
+        env:
+          PUBLISHED_URL: ${{ steps.deployment.outputs.page_url }}
+        run: |
+          python - <<'PY'
+          import os, json, hashlib, time, urllib.request, urllib.parse
+          base=os.environ['PUBLISHED_URL'].rstrip('/')+'/'
+          sha=os.environ['GITHUB_SHA']
+          def get(name):
+              url=urllib.parse.urljoin(base,name)
+              url+= ('&' if '?' in url else '?')+'verify='+sha
+              req=urllib.request.Request(url,headers={'Cache-Control':'no-cache','Pragma':'no-cache','User-Agent':'Document-tools-deployment-check'})
+              with urllib.request.urlopen(req,timeout=15) as response:
+                  return response.read()
+          for attempt in range(12):
+              try:
+                  release=json.loads(get('release.json'))
+                  assert release['release']==sha, 'old release manifest'
+                  html=get('')
+                  assert hashlib.sha256(html).hexdigest()==release['indexSha256'], 'old index'
+                  for name,asset in release['assets'].items():
+                      content=get(asset['file'])
+                      assert hashlib.sha256(content).hexdigest()==asset['sha256'], 'wrong file: '+name
+                      if name=='hwpx.js':
+                          assert b'function sectionStories' in content, 'old HWPX module'
+                  print('LIVE SITE VERIFIED: '+base+' version '+release['version'])
+                  break
+              except Exception as e:
+                  print('Live verification attempt',attempt+1,str(e))
+                  if attempt==11: raise
+                  time.sleep(5)
+          PY
