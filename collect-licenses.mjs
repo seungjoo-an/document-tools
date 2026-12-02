@@ -34,7 +34,9 @@ async function visit(name,from){
  const dir=await locate(name,from);if(seen.has(dir))return;seen.add(dir);
  const meta=JSON.parse(await fs.readFile(path.join(dir,'package.json'),'utf8'));
  const license=meta.license||'unspecified';
- const candidates=(await fs.readdir(dir,{withFileTypes:true})).filter(n=>n.isFile()&&/^(license|licence|notice|copying)([._ -]|$)/i.test(n.name));
+ const dirEntries=await fs.readdir(dir,{withFileTypes:true});
+ const candidates=dirEntries.filter(n=>n.isFile()&&/^(license|licence|notice|copying)([._ -]|$)/i.test(n.name));
+ if(!candidates.length){for(const n of dirEntries.filter(n=>n.isFile()&&/^readme(\.|$)/i.test(n.name))){const c=await fs.readFile(path.join(dir,n.name),'utf8');if(/copyright/i.test(c)&&/permission is hereby granted/i.test(c)&&/without warranty/i.test(c))candidates.push(n);}}
  if(!candidates.length)throw Error('Missing npm license: '+name+' '+meta.version);
  const out=path.join('publish/vendor/licenses/npm',name.replaceAll('/','_')+'@'+meta.version);
  await fs.mkdir(out,{recursive:true});
