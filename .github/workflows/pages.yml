@@ -32,6 +32,8 @@ jobs:
         run: node configure-build.mjs
       - name: Build conversion engine files
         run: node setup.mjs --build-only
+      - name: Test HWPX conversion with synthetic non-personal document
+        run: node tests/hwpx-smoke.mjs
       - name: Collect and check third-party notices
         run: node collect-licenses.mjs
       - name: Verify deployable file structure
