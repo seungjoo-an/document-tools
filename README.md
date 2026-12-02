@@ -26,3 +26,6 @@ HEIC 전용 엔진을 제외하고 브라우저 자체 지원만 이용합니다
 - GitHub Pages 및 Actions는 계정/조직의 플랜·정책에 따라 이용 조건이 다릅니다. 외부 사이트 공개 불허 시 중앙 관리 저장소와 호스팅을 분리해야 합니다.
 
 공식 안내: https://docs.github.com/ko/pages/getting-started-with-github-pages/configuring-a-publishing-source-for-your-github-pages-site
+
+## 배포 기록
+- 2026-12-02: 공개 배포 승인 변수 설정 후 시험 배포 실행. 실제 업무자료 사용 전 기능 및 보안 검증 필요.
