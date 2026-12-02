@@ -14,12 +14,18 @@ const props='<hp:secPr><hp:pagePr width="59528" height="84189"><hp:margin top="7
 const pic='<hp:pic><hp:sz width="7200" height="7200"/><hp:pos treatAsChar="1"/><hc:img binaryItemIDRef="img1"/></hp:pic>';
 const hf='<hp:ctrl><hp:header id="1" applyPageType="BOTH"><hp:subList><hp:p><hp:run><hp:t>HEADER TEST</hp:t>'+pic+'</hp:run></hp:p></hp:subList></hp:header><hp:footer id="2" applyPageType="BOTH"><hp:subList><hp:p><hp:run><hp:t>FOOTER TEST</hp:t></hp:run></hp:p></hp:subList></hp:footer><hp:pageNum pos="BOTTOM_CENTER" formatType="DIGIT" sideChar="-"/></hp:ctrl>';
 z.file('Contents/section0.xml','<hp:sec '+ns+'><hp:p><hp:run>'+props+hf+'<hp:t>BODY TEST</hp:t>'+pic+'</hp:run></hp:p></hp:sec>');
+const repeat='<hp:ctrl><hp:header id="12" applyPageType="BOTH"><hp:subList><hp:p><hp:run><hp:t>HEADER TEST</hp:t>'+pic.replace('<hp:pic>','<hp:pic>')+'</hp:run></hp:p></hp:subList></hp:header></hp:ctrl>';
+z.file('Contents/section0.xml','<hp:sec '+ns+'><hp:p><hp:run>'+props+hf+repeat+'<hp:t>BODY TEST</hp:t>'+pic+'</hp:run></hp:p></hp:sec>');
 z.file('Contents/section1.xml','<hp:sec '+ns+'><hp:p><hp:run>'+props+'<hp:t>SECTION TWO</hp:t></hp:run></hp:p></hp:sec>');
 const out=await hwpxToDocx(await z.generateAsync({type:'uint8array'}));const doc=await JSZip.loadAsync(out.bytes);
 const read=async n=>doc.file(n).async('string');const assert=(b,m)=>{if(!b)throw Error(m)};
 const main=await read('word/document.xml');assert(main.includes('BODY TEST')&&main.includes('SECTION TWO')&&main.includes('w:drawing'),'body/image absent');assert((main.match(/<w:sectPr>/g)||[]).length===2,'section count');
 const all=Object.keys(doc.files);const stories=await Promise.all(all.filter(n=>/^word\/(header|footer)\d+\.xml$/.test(n)).map(read));assert(stories.some(s=>s.includes('HEADER TEST')&&s.includes('w:drawing')),'header content/image absent');assert(stories.some(s=>s.includes('FOOTER TEST')&&s.includes('w:instr="PAGE"')),'footer/page number absent');assert(all.some(n=>n==='word/media/image1.png'),'media absent');
 for(const n of all.filter(n=>/\.(xml|rels)$/.test(n)&&doc.file(n))){const d=new DOMParser().parseFromString(await read(n),'application/xml');assert(!d.querySelector('parsererror'),'invalid XML '+n)}
+const validSection=await z.file('Contents/section0.xml').async('string');
+z.file('Contents/section0.xml',validSection.replace('id="12" applyPageType="BOTH"><hp:subList><hp:p><hp:run><hp:t>HEADER TEST','id="12" applyPageType="BOTH"><hp:subList><hp:p><hp:run><hp:t>DIFFERENT HEADER'));
+let rejected=false;try{await hwpxToDocx(await z.generateAsync({type:'uint8array'}))}catch(e){rejected=e.message.includes('서로 다른 머리말')}assert(rejected,'different repeated header not rejected');
+z.file('Contents/section0.xml',validSection);
 z.remove('BinData/image1.png');let stopped=false;try{await hwpxToDocx(await z.generateAsync({type:'uint8array'}))}catch(e){stopped=true}assert(stopped,'missing image not rejected');
 document.body.textContent='HWPX_SMOKE_PASS';
 }catch(e){document.body.textContent='HWPX_SMOKE_FAIL '+e.stack;}

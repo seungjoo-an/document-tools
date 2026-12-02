@@ -71,11 +71,28 @@ export async function hwpxToDocx(data){
   let name=kind+(++storyId)+'.xml',prev=partName;partName=name;try{let out=content();if(!out)out='<w:p/>';outputParts.set(name,decl+`<w:${kind==='header'?'hdr':'ftr'} ${NS}>${out}</w:${kind==='header'?'hdr':'ftr'}>`);overrides.set(name,'application/vnd.openxmlformats-officedocument.wordprocessingml.'+kind+'+xml');}
   finally{partName=prev;}if(kind==='header')headerCount++;else footerCount++;return rel(kind,name);
  }
+ // Repeated copies of a single header (e.g. in table cells) may differ only in object IDs.
+ // Compare full visible structure, including text, sizes, styles and image content, before deduplication.
+ const sameImage=(x,y)=>{if(x===y)return true;const m=media.get(x)?.bytes,k=media.get(y)?.bytes;return !!m&&!!k&&m.length===k.length&&m.every((v,i)=>v===k[i]);};
+ function equivalentStory(aNode,bNode){
+  const singleImage=desc(aNode,'pic').length===1&&desc(bNode,'pic').length===1;
+  function same(x,y){
+   if(!x||!y||x.nodeType!==y.nodeType)return false;
+   if(x.nodeType!==1)return x.nodeValue===y.nodeValue;
+   if(x.localName!==y.localName||x.namespaceURI!==y.namespaceURI)return false;
+   const attrs=n=>Array.from(n.attributes).filter(q=>q.namespaceURI!=='http://www.w3.org/2000/xmlns/'&&!['id','instid','instId'].includes(q.localName)&&!(singleImage&&n.localName==='pic'&&q.localName==='zOrder')).sort((a,b)=>(a.namespaceURI||'').localeCompare(b.namespaceURI||'')||a.localName.localeCompare(b.localName));
+   const ax=attrs(x),ay=attrs(y);if(ax.length!==ay.length)return false;
+   for(let i=0;i<ax.length;i++){const a=ax[i],b=ay[i];if(a.localName!==b.localName||a.namespaceURI!==b.namespaceURI)return false;if(a.value!==b.value&&!(x.localName==='img'&&a.localName==='binaryItemIDRef'&&sameImage(a.value,b.value)))return false;}
+   const children=n=>Array.from(n.childNodes).filter(c=>c.nodeType===1?c.localName!=='linesegarray':c.nodeType===3||c.nodeType===4?n.localName==='t'||c.nodeValue.trim()!=='':false);
+   const cx=children(x),cy=children(y);return cx.length===cy.length&&cx.every((c,i)=>same(c,cy[i]));
+  }
+  return same(aNode,bNode);
+ }
  function sectionStories(d){
   const refs=[],defs={header:new Map(),footer:new Map()};
   for(const kind of ['header','footer'])for(const n of desc(d,kind)){
    let t=a(n,'applyPageType','BOTH');if(!['BOTH','ODD','EVEN'].includes(t))throw Error('지원하지 않는 머리말·꼬리말 적용 방식: '+t);
-   let old=defs[kind].get(t);if(old&&(!a(old,'id')||a(old,'id')!==a(n,'id')))throw Error('동일 구역의 복수 머리말·꼬리말은 아직 지원하지 않습니다.');
+   let old=defs[kind].get(t);if(old&&!equivalentStory(old,n))throw Error('동일 구역 내 서로 다른 머리말·꼬리말은 원본 보존을 위해 변환을 중단합니다.');
    if(!old||n.parentElement?.localName==='ctrl')defs[kind].set(t,n);
   }
   let nums=desc(d,'pageNum');if(nums.length>1)throw Error('한 구역의 여러 쪽 번호 설정은 아직 지원하지 않습니다.');
