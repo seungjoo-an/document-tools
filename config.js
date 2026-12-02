@@ -9,7 +9,7 @@ window.DOC_TOOLS_CONFIG = {
   qpdfWasm: './vendor/qpdf/qpdf.wasm',
   rhwp: './vendor/rhwp/rhwp.js',
   rhwpWasm: './vendor/rhwp/rhwp_bg.wasm',
-  heic: './vendor/heic2any.min.js',
+  heic: './vendor/heic-to/heic-to.mjs',
   tesseract: './vendor/tesseract/tesseract.min.js',
   ocrWorker: './vendor/tesseract/worker.min.js',
   ocrCore: './vendor/tesseract-core/',

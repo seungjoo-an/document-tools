@@ -1,1 +1,17 @@
-{"name":"agency-document-tools","private":true,"type":"module","scripts":{"prepare-vendor":"node prepare-vendor.mjs"},"dependencies":{"pdf-lib":"1.17.1","pdfjs-dist":"4.10.38","@rhwp/core":"0.9.1","qpdf-wasm-esm-embedded":"1.1.1","heic2any":"0.0.4","tesseract.js":"5.1.1","tesseract.js-core":"5.1.1"}}
+{
+  "name": "agency-document-tools",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "prepare-vendor": "node prepare-vendor.mjs"
+  },
+  "dependencies": {
+    "pdf-lib": "1.17.1",
+    "pdfjs-dist": "4.10.38",
+    "@rhwp/core": "0.9.1",
+    "qpdf-wasm-esm-embedded": "1.1.1",
+    "tesseract.js": "5.1.1",
+    "tesseract.js-core": "5.1.1",
+    "heic-to": "1.6.7"
+  }
+}

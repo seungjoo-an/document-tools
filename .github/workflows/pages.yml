@@ -32,15 +32,17 @@ jobs:
         run: node configure-build.mjs
       - name: Build conversion engine files
         run: node setup.mjs --build-only
+      - name: Collect and check third-party notices
+        run: node collect-licenses.mjs
       - name: Verify deployable file structure
         run: node verify-build.mjs
       - name: Package site for approved Pages deployment
-        if: ${{ vars.PAGES_APPROVED == 'true' }}
+        if: ${{ vars.PAGES_APPROVED == 'true' && vars.LICENSE_REVIEW_APPROVED == 'true' }}
         uses: actions/upload-pages-artifact@v3
         with:
           path: publish
   deploy:
-    if: ${{ vars.PAGES_APPROVED == 'true' && github.ref == 'refs/heads/main' }}
+    if: ${{ vars.PAGES_APPROVED == 'true' && vars.LICENSE_REVIEW_APPROVED == 'true' && github.ref == 'refs/heads/main' }}
     needs: build
     runs-on: ubuntu-latest
     permissions:
