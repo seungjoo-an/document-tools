@@ -60,27 +60,39 @@
     "file": "emscripten.txt"
   },
   {
-    "name": "heic-to",
-    "url": "https://raw.githubusercontent.com/hoppergee/heic-to/78345a3fcdb4a1d70d513fce2646aeff0127f7ba/LICENSE",
-    "source": "https://github.com/hoppergee/heic-to/tree/78345a3fcdb4a1d70d513fce2646aeff0127f7ba",
-    "file": "heic-to.txt"
-  },
-  {
-    "name": "libheif",
-    "url": "https://raw.githubusercontent.com/strukturag/libheif/12a259a5882dd99d45ec5fc77e296a3b620d1e2e/COPYING",
-    "source": "https://github.com/strukturag/libheif/tree/12a259a5882dd99d45ec5fc77e296a3b620d1e2e",
-    "file": "libheif.txt"
-  },
-  {
-    "name": "libde265",
-    "url": "https://raw.githubusercontent.com/strukturag/libde265/7ba65889d3d6d8a0d99b5360b028243ba843be3a/COPYING",
-    "source": "https://github.com/strukturag/libde265/tree/7ba65889d3d6d8a0d99b5360b028243ba843be3a",
-    "file": "libde265.txt"
-  },
-  {
     "name": "libtiff",
     "url": "https://gitlab.com/libtiff/libtiff/-/raw/b51bb157123264e26d34c09cc673d213aea61fc7/COPYRIGHT",
     "source": "https://gitlab.com/libtiff/libtiff/-/tree/b51bb157123264e26d34c09cc673d213aea61fc7",
     "file": "libtiff.txt"
+  },
+  {
+    "name": "qpdf-native",
+    "url": "https://raw.githubusercontent.com/qpdf/qpdf/558590f0d0960091b601b2449e11d457d695b307/LICENSE.txt",
+    "source": "https://github.com/qpdf/qpdf/tree/558590f0d0960091b601b2449e11d457d695b307",
+    "file": "qpdf-native.txt"
+  },
+  {
+    "name": "qpdf-native-notice",
+    "url": "https://raw.githubusercontent.com/qpdf/qpdf/558590f0d0960091b601b2449e11d457d695b307/NOTICE.md",
+    "source": "https://github.com/qpdf/qpdf/tree/558590f0d0960091b601b2449e11d457d695b307",
+    "file": "qpdf-native-notice.txt"
+  },
+  {
+    "name": "qpdf-jpeg-turbo",
+    "url": "https://raw.githubusercontent.com/ImageMagick/jpeg-turbo/7aa2a898c564041a24b09d0a6e780aaa632d08d3/LICENSE.md",
+    "source": "https://github.com/ImageMagick/jpeg-turbo/tree/7aa2a898c564041a24b09d0a6e780aaa632d08d3",
+    "file": "qpdf-jpeg-turbo.txt"
+  },
+  {
+    "name": "qpdf-jpeg-turbo-ijg",
+    "url": "https://raw.githubusercontent.com/ImageMagick/jpeg-turbo/7aa2a898c564041a24b09d0a6e780aaa632d08d3/README.ijg",
+    "source": "https://github.com/ImageMagick/jpeg-turbo/tree/7aa2a898c564041a24b09d0a6e780aaa632d08d3",
+    "file": "qpdf-jpeg-turbo-ijg.txt"
+  },
+  {
+    "name": "qpdf-emscripten",
+    "url": "https://raw.githubusercontent.com/emscripten-core/emscripten/3.1.10/LICENSE",
+    "source": "https://github.com/emscripten-core/emscripten/tree/3.1.10",
+    "file": "qpdf-emscripten.txt"
   }
 ]

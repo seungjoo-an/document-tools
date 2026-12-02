@@ -1,5 +1,6 @@
 import fs from 'node:fs/promises';
 import path from 'node:path';
+import {createRequire} from 'node:module';
 import {createHash} from 'node:crypto';
 const specs=JSON.parse(await fs.readFile('license-notices/manifest.json','utf8'));
 const dest='publish/vendor/licenses/compiled-components';
@@ -18,6 +19,35 @@ for(const [name,version] of Object.entries(pkg.dependencies)){
  const p=path.join('publish/vendor/licenses',name.replaceAll('/','_'));
  const entries=await fs.readdir(p);if(!entries.some(x=>/^(license|licence|notice|copying)/i.test(x)))throw Error('Missing package notice: '+name);
 }
+// Copy licenses of the npm dependency trees used in browser bundles. Keep the bundled JSZip unchanged.
+const npmDir=path.resolve('node_modules');
+const jszipA=await fs.readFile('publish/vendor/jszip.min.js');
+const jszipB=await fs.readFile('node_modules/jszip/dist/jszip.min.js');
+if(!jszipA.equals(jszipB))throw Error('Existing JSZip differs from official pinned npm release');
+const seen=new Set(), npmReport=[];
+async function locate(name,from){
+ let d=from;
+ while(true){let p=path.join(d,'node_modules',name,'package.json');try{await fs.access(p);return path.dirname(p)}catch{}
+ const up=path.dirname(d);if(up===d)throw Error('Missing dependency: '+name);d=up;}
+}
+async function visit(name,from){
+ const dir=await locate(name,from);if(seen.has(dir))return;seen.add(dir);
+ const meta=JSON.parse(await fs.readFile(path.join(dir,'package.json'),'utf8'));
+ const license=meta.license||'unspecified';
+ const candidates=(await fs.readdir(dir,{withFileTypes:true})).filter(n=>n.isFile()&&/^(license|licence|notice|copying)([._ -]|$)/i.test(n.name));
+ if(!candidates.length)throw Error('Missing npm license: '+name+' '+meta.version);
+ const out=path.join('publish/vendor/licenses/npm',name.replaceAll('/','_')+'@'+meta.version);
+ await fs.mkdir(out,{recursive:true});
+ for(const n of candidates)await fs.copyFile(path.join(dir,n.name),path.join(out,n.name));
+ npmReport.push({name,version:meta.version,license,files:candidates.map(n=>path.relative('publish',path.join(out,n.name)).split(path.sep).join('/'))});
+ for(const dep of Object.keys(meta.dependencies||{}))await visit(dep,dir);
+}
+for(const name of ['pdf-lib','jszip','tesseract.js','tesseract.js-core'])await visit(name,path.resolve('.'));
+await fs.writeFile('publish/vendor/licenses/npm-manifest.json',JSON.stringify(npmReport,null,2));
+for(const file of ['vendor/pdfjs/cmaps/LICENSE','vendor/pdfjs/standard_fonts/LICENSE_FOXIT','vendor/pdfjs/standard_fonts/LICENSE_LIBERATION','vendor/licenses/@rhwp_core/notices/THIRD_PARTY_LICENSES.md']){
+ const p=path.join('publish',file);if(!(await fs.stat(p)).size)throw Error('Missing resource notice: '+file);
+}
 await fs.writeFile(path.join(dest,'manifest.json'),JSON.stringify(report,null,2));
-await fs.writeFile('publish/vendor/licenses/review-status.json',JSON.stringify({noticeFiles:report.length,noticeCollectionComplete:true,legalReviewComplete:false,remaining:['heic-to exact compiled corresponding source and toolchain','HEVC patent rights','all embedded dependencies/fonts and license obligations','organization authorization']},null,2));
+console.log('npm dependency notices collected:',npmReport.length);
+await fs.writeFile('publish/vendor/licenses/review-status.json',JSON.stringify({noticeFiles:report.length,noticeCollectionComplete:true,legalReviewComplete:false,heicDecoderDistributed:false,remaining:['confirm npm bundle dependency versions and exact QPDF compiled provenance','review individual RHWP and WASM notices','organization authorization and privacy/security testing']},null,2));
 console.log('Third-party notice files collected:',report.length,'(not legal clearance).');
